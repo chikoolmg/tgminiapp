@@ -1256,7 +1256,49 @@ const telegramUser = tg?.initDataUnsafe?.user || null;
     }
 
     // ================= EXISTING APP =================
+    // ================= TELEGRAM BACKEND CONNECTION =================
+const SERVER_URL = 'https://chitkool.pythonanywhere.com';
 
+async function submitFinalOrder() {
+    if (!cartItems.length) return alert('Your cart is empty');
+    const activeAddr = savedAddresses.find(a => a.id === activeAddressId);
+    if (!activeAddr) return alert('Please select a valid delivery address');
+
+    let subtotal = cartItems.reduce((a, b) => a + (b.unitPrice * b.quantity), 0);
+    let tax = Math.round(subtotal * 0.05);
+    let delivery = 2000;
+    let grandTotal = subtotal + tax + delivery;
+
+    const orderData = {
+        initData: tg?.initData || '',
+        user: telegramUser || { id: 0, first_name: activeAddr.name },
+        address: activeAddr,
+        paymentMethod: selectedPaymentMethod,
+        items: cartItems,
+        pricing: { subtotal, tax, delivery, total: grandTotal }
+    };
+
+    try {
+        const res = await fetch(`${SERVER_URL}/api/order`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(orderData)
+        });
+
+        const result = await res.json();
+        if (result.success) {
+            cartItems = [];
+            updateCartBadge();
+            showToast("Order Placed Successfully!");
+            setTimeout(() => tg?.close(), 1000);
+        } else {
+            alert('Order Submission Failed: ' + (result.error || 'Server error'));
+        }
+    } catch (e) {
+        console.error(e);
+        alert('Could not connect to server. Please ensure server is active.');
+    }
+}
     const STORAGE_KEY_MENU_DATA = 'bite_slice_custom_menu_v7';
     const STORAGE_KEY_ADDRESSES = 'bite_slice_user_addresses'; // New address storage
     const PIZZA_CATEGORY_ID = 'cat-1'; // The original "Premium Pizza" category. New items added inside THIS
